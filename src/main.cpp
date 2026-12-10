@@ -27,7 +27,7 @@ uint8_t vis_heights[16] = {0};
 TFT_eSPI tft = TFT_eSPI();
 
 SPIClass sdSPI(VSPI);
-SdSpiConfig sdCfg(SYS_SD_CS, DEDICATED_SPI, SD_SCK_MHZ(16), &sdSPI);
+SdSpiConfig sdCfg(SYS_SD_CS, DEDICATED_SPI, SD_SCK_MHZ(20), &sdSPI);
 AudioSourceSDFAT source("/", "mp3", sdCfg);
 
 BluetoothA2DPSource *a2dp_source = nullptr;
@@ -603,6 +603,84 @@ void update_spectrum_canvas() {
   lv_obj_invalidate(vis_canvas);
 }
 
+static File32 bmpFile;
+static uint16_t snapW = 0, snapH = 0;
+
+void bmp_flush_cb(lv_disp_drv_t *disp, const lv_area_t *area, lv_color_t *color_p) {
+  uint32_t w = area->x2 - area->x1 + 1;
+  uint32_t h = area->y2 - area->y1 + 1;
+
+  for (uint32_t row = 0; row < h; row++) {
+    uint32_t y = area->y1 + row;
+    uint32_t fileOffset = 66 + ((snapH - 1 - y) * snapW + area->x1) * 2;
+    bmpFile.seekSet(fileOffset);
+
+    bmpFile.write((uint8_t *)(color_p + row * w), w * 2);
+  }
+  lv_disp_flush_ready(disp);
+}
+
+bool save_screenshot_bmp(const char *path) {
+  auto &sd = source.getAudioFs();
+  if (!sd.vol()) return false;
+
+  bool was_playing = is_playing;
+  is_playing = false;
+  delay(5);
+
+  lv_disp_t *disp = lv_disp_get_default();
+  snapW = lv_disp_get_hor_res(disp);
+  snapH = lv_disp_get_ver_res(disp);
+  uint32_t imgSize = snapW * snapH * 2;
+  uint32_t fileSize = 66 + imgSize;
+
+  bmpFile = sd.open(path, O_RDWR | O_CREAT | O_TRUNC);
+  if (!bmpFile) {
+    is_playing = was_playing;
+    return false;
+  }
+
+  uint8_t hdr[66] = {
+    'B','M',
+    (uint8_t)(fileSize), (uint8_t)(fileSize >> 8), (uint8_t)(fileSize >> 16), (uint8_t)(fileSize >> 24),
+    0,0, 0,0,
+    66,0,0,0,
+    40,0,0,0,
+    (uint8_t)(snapW), (uint8_t)(snapW >> 8), 0,0,
+    (uint8_t)(snapH), (uint8_t)(snapH >> 8), 0,0,
+    1,0,
+    16,0,
+    3,0,0,0,
+    (uint8_t)(imgSize), (uint8_t)(imgSize >> 8), (uint8_t)(imgSize >> 16), (uint8_t)(imgSize >> 24),
+    0x13,0x0B,0,0, 0x13,0x0B,0,0, 0,0,0,0, 0,0,0,0,
+    0x00,0xF8,0x00,0x00,
+    0xE0,0x07,0x00,0x00,
+    0x1F,0x00,0x00,0x00
+  };
+  bmpFile.write(hdr, 66);
+
+  static uint8_t zeroBuf[512] = {0};
+  uint32_t remaining = imgSize;
+  while (remaining > 0) {
+    uint32_t chunk = (remaining > sizeof(zeroBuf)) ? sizeof(zeroBuf) : remaining;
+    bmpFile.write(zeroBuf, chunk);
+    remaining -= chunk;
+  }
+  bmpFile.flush();
+
+  auto orig_flush = disp->driver->flush_cb;
+  disp->driver->flush_cb = bmp_flush_cb;
+
+  lv_obj_invalidate(lv_scr_act());
+  lv_refr_now(disp);
+
+  disp->driver->flush_cb = orig_flush;
+  bmpFile.close();
+
+  is_playing = was_playing;
+  return true;
+}
+
 void setup() {
   Serial.begin(115200);
   delay(200);
@@ -615,7 +693,6 @@ void setup() {
   pinMode(TFT_BL, OUTPUT);
   digitalWrite(TFT_BL, TFT_BACKLIGHT_ON);
   sdSPI.begin(SYS_SD_CLK, SYS_SD_D0, SYS_SD_CMD, SYS_SD_CS);
-  SD_SCK_MHZ(20);
   delay(200);
 
   bool no_sd = false; 
@@ -775,6 +852,22 @@ void loop() {
       lv_obj_set_style_text_color(lbl_bat, lv_color_hex(0x00FF00), 0);
     }
     lv_label_set_text(lbl_bat, bat_buf);
+  }
+  if (digitalRead(0) == LOW) {
+    unsigned long pressStartTime = millis();
+    bool triggeredPress = false;
+
+    while (digitalRead(0) == LOW) {
+      if (!triggeredPress && (millis() - pressStartTime >= 200)) {
+        triggeredPress = true;
+      }
+      delay(10);
+    }
+
+    if (triggeredPress) {
+      save_screenshot_bmp("/screenshot.bmp");
+      delay(2000);
+    }
   }
   delay(1);
 }
