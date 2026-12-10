@@ -1,7 +1,8 @@
 # ESP32 CYD Winamp Bluetooth MP3 Player
 
 
-<img width="640" height="480" alt="esp32winamp" src="https://github.com/user-attachments/assets/695d34cd-9f63-46a3-96a6-1589e69efe37" />
+<img width="400" alt="esp32winamp" src="https://github.com/user-attachments/assets/695d34cd-9f63-46a3-96a6-1589e69efe37" />&nbsp;
+<img width="400" alt="esp32winamp_eq" src="https://github.com/user-attachments/assets/ad7c964c-a5c9-449f-94b9-2e42da0cdafa" />
 
 ---
 
