@@ -1,7 +1,9 @@
-import zipfile, os
+import os
+import sys
+import zipfile
 from PIL import Image
 
-WSZ_PATH = "base-2.91.wsz"
+DEFAULT_WSZ = "base-2.91.wsz"
 OUT_HEADER = "src/winamp_sprites.h"
 
 # (name, bmp_filename, crop_box or None for full image)
@@ -30,20 +32,21 @@ SPRITES = [
     ("wa_pl_on",      "SHUFREP.BMP",  (23, 73, 46, 85)),
 ]
 
+
 def to_rgb565_c(name, img):
-    img = img.convert("RGB")
-    w, h = img.size
-    pixels = []
-    for y in range(h):
-        for x in range(w):
-            r, g, b = img.getpixel((x, y))
-            rgb565 = ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
-            # Note: If colors look inverted on your screen, swap hi and lo below
-            lo = rgb565 & 0xFF
-            hi = (rgb565 >> 8) & 0xFF
-            pixels.append(f"0x{lo:02x}, 0x{hi:02x}")
-    data_str = ", ".join(pixels)
-    return f"""
+  img = img.convert("RGB")
+  w, h = img.size
+  pixels = []
+  for y in range(h):
+    for x in range(w):
+      r, g, b = img.getpixel((x, y))
+      rgb565 = ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
+      # Note: If colors look inverted on your screen, swap hi and lo below
+      lo = rgb565 & 0xFF
+      hi = (rgb565 >> 8) & 0xFF
+      pixels.append(f"0x{lo:02x}, 0x{hi:02x}")
+  data_str = ", ".join(pixels)
+  return f"""
 const LV_ATTRIBUTE_MEM_ALIGN uint8_t {name}_map[] = {{ {data_str} }};
 const lv_img_dsc_t {name} = {{
   .header = {{
@@ -58,16 +61,31 @@ const lv_img_dsc_t {name} = {{
 }};
 """
 
-with zipfile.ZipFile(WSZ_PATH, "r") as z:
-    names = {f.upper(): f for f in z.namelist()}
+
+def main():
+  wsz_path = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_WSZ
+  if not os.path.isfile(wsz_path):
+    print(f"Error: Skin archive not found: {wsz_path}", file=sys.stderr)
+    print(f"Usage: python3 {sys.argv[0]} [skin.wsz]", file=sys.stderr)
+    sys.exit(1)
+
+  with zipfile.ZipFile(wsz_path, "r") as z:
+    names = {os.path.basename(f).upper(): f for f in z.namelist()}
     out = ["#pragma once", "#include <lvgl.h>"]
     for spr_name, bmp_file, box in SPRITES:
-        with z.open(names[bmp_file]) as f:
-            im = Image.open(f)
-            if box:
-                im = im.crop(box)
-            out.append(to_rgb565_c(spr_name, im))
+      with z.open(names[bmp_file]) as f:
+        im = Image.open(f)
+        if box:
+          im = im.crop(box)
+        out.append(to_rgb565_c(spr_name, im))
 
-with open(OUT_HEADER, "w") as f:
+  with open(OUT_HEADER, "w") as f:
     f.write("\n".join(out))
-print(f"Generated {OUT_HEADER} ({os.path.getsize(OUT_HEADER)} bytes)")
+  print(
+      f"Generated {OUT_HEADER} from {wsz_path} ({os.path.getsize(OUT_HEADER)}"
+      " bytes)"
+  )
+
+
+if __name__ == "__main__":
+  main()
