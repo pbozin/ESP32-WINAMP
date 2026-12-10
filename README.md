@@ -74,8 +74,8 @@ This regenerates `src/winamp_sprites.h` with updated LVGL C-array bitmaps.
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com<your-username>/<your-repo-name>.git
-   cd <your-repo-name>
+   git clone https://github.com/pbozin/ESP32-WINAMP.git
+   cd ESP32-WINAMP
    ```
 2. Build and upload firmware via USB:
    ```bash
