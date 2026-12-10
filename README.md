@@ -1,5 +1,10 @@
 # ESP32 CYD Winamp Bluetooth MP3 Player
 
+
+<img width="640" height="480" alt="esp32winamp" src="https://github.com/user-attachments/assets/695d34cd-9f63-46a3-96a6-1589e69efe37" />
+
+---
+
 A Winamp-inspired standalone MP3 player for the **ESP32 Cheap Yellow Display (CYD)** (`ST7789` / `ST7796`), built with **PlatformIO**, **LVGL**, **Arduino Audio Tools**, and **ESP32-A2DP**.
 
 Streams MP3 files directly from a microSD card to any Bluetooth A2DP speaker or headphones, complete with classic Winamp skinning, volume/balance sliders, a 10-band equalizer, and real-time peak meter.
