@@ -41,6 +41,8 @@ struct TrackItem {
 };
 std::vector<TrackItem> playlist;
 
+char speaker_name[32] = {0};
+
 Stream *mp3_file = nullptr;
 int track_count = 0;
 int current_track_idx = 0;
@@ -381,16 +383,18 @@ void my_touchpad_read(lv_indev_drv_t *indev, lv_indev_data_t *data) {
 }
 
 void set_bottom_view(bool show_eq) {
-  showing_eq = show_eq;
-  if (showing_eq) {
-    lv_obj_add_flag(playlist_list, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(eq_panel, LV_OBJ_FLAG_HIDDEN);
+  if (show_eq) {
+    if (pl_panel) lv_obj_add_flag(pl_panel, LV_OBJ_FLAG_HIDDEN);
+    if (eq_panel) lv_obj_clear_flag(eq_panel, LV_OBJ_FLAG_HIDDEN);
+    if (btn_eq) lv_img_set_src(btn_eq, &wa_eq_on);
+    if (btn_pl) lv_img_set_src(btn_pl, &wa_pl_off);
   } else {
-    lv_obj_add_flag(eq_panel, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(playlist_list, LV_OBJ_FLAG_HIDDEN);
+    if (eq_panel) lv_obj_add_flag(eq_panel, LV_OBJ_FLAG_HIDDEN);
+    if (pl_panel) lv_obj_clear_flag(pl_panel, LV_OBJ_FLAG_HIDDEN);
+    if (btn_eq) lv_img_set_src(btn_eq, &wa_eq_off);
+    if (btn_pl) lv_img_set_src(btn_pl, &wa_pl_on);
   }
-  if (btn_eq) lv_img_set_src(btn_eq, showing_eq ? &wa_eq_on : &wa_eq_off);
-  if (btn_pl) lv_img_set_src(btn_pl, !showing_eq ? &wa_pl_on : &wa_pl_off);
+  lv_obj_invalidate(lv_scr_act());
 }
 
 void recalc_eq_gains() {
@@ -618,7 +622,20 @@ void build_winamp_ui() {
   int panel_w = SCREEN_W - 45;
   int panel_h = SCREEN_H - panel_y - 4;
 
+  int pl_h = (SCREEN_H > 240) ? (SCREEN_H - panel_y - 4) : 116;
+  int bot_y = pl_h - 5;
+  int inner_h = bot_y - 20;
+
   // --- View A: Winamp Playlist Frame (Header + Side/Bottom Borders + List + Scroller) ---
+  pl_panel = lv_obj_create(scr);
+  lv_obj_set_size(pl_panel, 275, pl_h);
+  lv_obj_set_pos(pl_panel, deck_x, panel_y);
+  lv_obj_set_style_radius(pl_panel, 0, 0);
+  lv_obj_set_style_bg_color(pl_panel, lv_color_hex(0x000000), 0);
+  lv_obj_set_style_border_width(pl_panel, 0, 0);
+  lv_obj_set_style_pad_all(pl_panel, 0, 0);
+  lv_obj_clear_flag(pl_panel, LV_OBJ_FLAG_SCROLLABLE);
+/*
   pl_panel = lv_obj_create(scr);
   lv_obj_set_size(pl_panel, 275, 116);
   lv_obj_set_pos(pl_panel, deck_x, panel_y);
@@ -627,7 +644,7 @@ void build_winamp_ui() {
   lv_obj_set_style_border_width(pl_panel, 0, 0);
   lv_obj_set_style_pad_all(pl_panel, 0, 0);
   lv_obj_clear_flag(pl_panel, LV_OBJ_FLAG_SCROLLABLE);
-
+*/
   auto add_spr = [](lv_obj_t *p, const lv_img_dsc_t *src, int x, int y) {
     lv_obj_t *im = lv_img_create(p);
     lv_img_set_src(im, src);
@@ -645,6 +662,43 @@ void build_winamp_ui() {
   add_spr(pl_panel, &wa_pl_top_fill,  225, 0);
   add_spr(pl_panel, &wa_pl_top_right, 250, 0);
 
+  for (int y = 20; y < bot_y; y += 29) {
+    int tile_y = (y + 29 > bot_y) ? (bot_y - 29) : y; // Overlap last tile cleanly at bot_y
+    add_spr(pl_panel, &wa_pl_left_edge,  0,   tile_y);
+    add_spr(pl_panel, &wa_pl_right_edge, 255, tile_y);
+  }
+
+  // Bottom 5px border flush at bot_y
+  add_spr(pl_panel, &wa_pl_bot_left,  0,   bot_y);
+  add_spr(pl_panel, &wa_pl_bot_right, 125, bot_y);
+
+  // Inner scrollable track list
+  playlist_list = lv_list_create(pl_panel);
+  lv_obj_set_size(playlist_list, 243, inner_h);
+  lv_obj_set_pos(playlist_list, 12, 20);
+  lv_obj_set_style_radius(playlist_list, 0, 0);
+  lv_obj_set_style_bg_color(playlist_list, lv_color_hex(0x000000), 0);
+  lv_obj_set_style_border_width(playlist_list, 0, 0);
+  lv_obj_set_style_pad_all(playlist_list, 2, 0);
+  lv_obj_set_scrollbar_mode(playlist_list, LV_SCROLLBAR_MODE_OFF);
+
+  // Scrollbar thumb with dynamic travel range (y = 21 down to bot_y - 19)
+  static lv_obj_t *pl_scroll_thumb = nullptr;
+  static int pl_scroll_max_y = 92;
+  pl_scroll_max_y = bot_y - 19;
+  pl_scroll_thumb = add_spr(pl_panel, &wa_pl_scroll_knob, 260, 21);
+
+  lv_obj_add_event_cb(playlist_list, [](lv_event_t *e) {
+    if (!pl_scroll_thumb) return;
+    lv_coord_t top = lv_obj_get_scroll_top(playlist_list);
+    lv_coord_t bottom = lv_obj_get_scroll_bottom(playlist_list);
+    lv_coord_t total = top + bottom;
+    int travel = pl_scroll_max_y - 21;
+    int y = (total > 0 && travel > 0) ? (21 + (top * travel) / total) : 21;
+    lv_obj_set_pos(pl_scroll_thumb, 260, constrain(y, 21, pl_scroll_max_y));
+  }, LV_EVENT_SCROLL, NULL);
+
+/*
   for (int row = 0; row < 3; row++) {
     int y = 20 + row * 29;
     add_spr(pl_panel, &wa_pl_left_edge,  0,   y);
@@ -676,6 +730,7 @@ void build_winamp_ui() {
     int y = (total > 0) ? (21 + (top * 71) / total) : 21;
     lv_obj_set_pos(pl_scroll_thumb, 260, constrain(y, 21, 92));
   }, LV_EVENT_SCROLL, NULL);
+*/
 
   // --- View B: Winamp Equalizer (275x116) ---
   eq_panel = lv_img_create(scr);
@@ -953,7 +1008,7 @@ bool save_next_screenshot_bmp() {
 
 void setup() {
   Serial.begin(115200);
-  delay(500);
+  delay(200);
   esp_bt_controller_mem_release(ESP_BT_MODE_BLE);
   Serial.printf("Free heap at start: %u bytes\n\r", ESP.getFreeHeap());
   randomSeed(esp_random());
@@ -963,9 +1018,10 @@ void setup() {
   pinMode(TFT_BL, OUTPUT);
   digitalWrite(TFT_BL, TFT_BACKLIGHT_ON);
   sdSPI.begin(SYS_SD_CLK, SYS_SD_D0, SYS_SD_CMD, SYS_SD_CS);
-  delay(500);
 
   bool no_sd = false; 
+
+  delay(100);
   if (!source.begin()) {
      no_sd = true;
   }
@@ -1022,11 +1078,8 @@ void setup() {
 
   a2dp_source = new BluetoothA2DPSource();
   a2dp_source->set_auto_reconnect(false);
-  a2dp_source->set_data_callback_in_frames(get_bt_audio_data);
-  char speaker_name[32];
   speaker_name[0] = '\0';
   if (get_bt_name(speaker_name, sizeof(speaker_name)) && speaker_name[0] != '\0') {
-    a2dp_source->start(speaker_name);
     Serial.printf("Connecting to %s...\n\r", speaker_name);
   }
 
@@ -1044,7 +1097,7 @@ void setup() {
 }
 
 void loop() {
-
+  static bool first_run = true;
   static uint32_t last_lvgl = millis();
   uint32_t now = millis();
   uint32_t elapsed = now - last_lvgl;
@@ -1066,6 +1119,39 @@ void loop() {
     last_ui = now;
     bool bt_ok = (a2dp_source && a2dp_source->is_connected());
     lv_obj_set_style_text_color(lbl_bt, bt_ok ? lv_color_hex(0x0000FF) : lv_color_hex(0xFF0000), 0);
+
+    static bool was_bt_connected = false;
+    static bool auto_play_on_connect = false;
+    static uint32_t last_bt_scan_ms = 0;
+
+    if (bt_ok) {
+      if (!was_bt_connected) {
+        was_bt_connected = true;
+        if (auto_play_on_connect && !is_playing) {
+          track_start_ms = now - paused_elapsed_ms;
+          is_playing = true;
+        }
+      }
+      last_bt_scan_ms = now;
+    } else {
+      if (was_bt_connected) {
+        auto_play_on_connect = is_playing;
+        if (is_playing) {
+          paused_elapsed_ms = now - track_start_ms;
+          is_playing = false;
+        }
+        was_bt_connected = false;
+      }
+
+      if ((a2dp_source && speaker_name[0] != '\0') && (first_run || (now - last_bt_scan_ms >= 30000))) {
+	first_run = false;
+        last_bt_scan_ms = now;
+        Serial.printf("BT disconnected, scanning for %s...\n\r", speaker_name);
+        a2dp_source->set_auto_reconnect(false);
+        a2dp_source->set_data_callback_in_frames(get_bt_audio_data);
+        a2dp_source->start(speaker_name);
+      }
+    }
 
     uint32_t sec = (is_playing ? (now - track_start_ms) : paused_elapsed_ms) / 1000;
     char tbuf_min[6];
@@ -1126,6 +1212,7 @@ void loop() {
     }
     lv_label_set_text(lbl_bat, bat_buf);
     Serial.printf("Free heap: %u bytes\n\r", ESP.getFreeHeap());
+
   }
 
   if (digitalRead(0) == LOW) {
