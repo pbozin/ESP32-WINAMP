@@ -19,7 +19,7 @@
 #define SCREEN_H TFT_WIDTH
 #endif
 
-#define VIS_W 78 
+#define VIS_W 78
 #define VIS_H 16
 static uint8_t vis_cbuf[LV_CANVAS_BUF_SIZE_INDEXED_2BIT(VIS_W, VIS_H)];
 uint8_t vis_heights[16] = {0};
@@ -499,8 +499,8 @@ void build_winamp_ui() {
   lv_obj_set_style_bg_opa(slider_vol, LV_OPA_TRANSP, LV_PART_KNOB);
   lv_obj_set_ext_click_area(slider_vol, 6);
   lv_obj_add_event_cb(slider_vol, [](lv_event_t *e) {
-    int slider_value = lv_slider_get_value(slider_vol); 
-    set_slider_color(slider_vol, slider_value); 
+    int slider_value = lv_slider_get_value(slider_vol);
+    set_slider_color(slider_vol, slider_value);
     current_volume = slider_value / 100.0f;
   }, LV_EVENT_VALUE_CHANGED, NULL);
 
@@ -515,9 +515,9 @@ void build_winamp_ui() {
   lv_obj_set_style_bg_opa(slider_bal, LV_OPA_TRANSP, LV_PART_KNOB);
   lv_obj_set_ext_click_area(slider_bal, 6);
   lv_obj_add_event_cb(slider_bal, [](lv_event_t *e) {
-    int slider_value = lv_slider_get_value(slider_bal); 
+    int slider_value = lv_slider_get_value(slider_bal);
     current_balance = slider_value / 100.0f;
-    set_slider_color(slider_bal, slider_value); 
+    set_slider_color(slider_bal, slider_value);
   }, LV_EVENT_VALUE_CHANGED, NULL);
 
   // 7. Position Seek Bar at (16, 72)
@@ -596,7 +596,7 @@ void build_winamp_ui() {
     lv_img_set_src(btn_rep, repeat_on ? &wa_rep_on : &wa_rep_off);
   }, LV_EVENT_CLICKED, NULL);
 
-  
+
   // 9b. EQ (23x12 at 219, 58) & PL (23x12 at 242, 58) Toggle Buttons
   btn_eq = lv_img_create(deck);
   lv_img_set_src(btn_eq, &wa_eq_off);
@@ -635,16 +635,7 @@ void build_winamp_ui() {
   lv_obj_set_style_border_width(pl_panel, 0, 0);
   lv_obj_set_style_pad_all(pl_panel, 0, 0);
   lv_obj_clear_flag(pl_panel, LV_OBJ_FLAG_SCROLLABLE);
-/*
-  pl_panel = lv_obj_create(scr);
-  lv_obj_set_size(pl_panel, 275, 116);
-  lv_obj_set_pos(pl_panel, deck_x, panel_y);
-  lv_obj_set_style_radius(pl_panel, 0, 0);
-  lv_obj_set_style_bg_color(pl_panel, lv_color_hex(0x000000), 0);
-  lv_obj_set_style_border_width(pl_panel, 0, 0);
-  lv_obj_set_style_pad_all(pl_panel, 0, 0);
-  lv_obj_clear_flag(pl_panel, LV_OBJ_FLAG_SCROLLABLE);
-*/
+
   auto add_spr = [](lv_obj_t *p, const lv_img_dsc_t *src, int x, int y) {
     lv_obj_t *im = lv_img_create(p);
     lv_img_set_src(im, src);
@@ -698,40 +689,6 @@ void build_winamp_ui() {
     lv_obj_set_pos(pl_scroll_thumb, 260, constrain(y, 21, pl_scroll_max_y));
   }, LV_EVENT_SCROLL, NULL);
 
-/*
-  for (int row = 0; row < 3; row++) {
-    int y = 20 + row * 29;
-    add_spr(pl_panel, &wa_pl_left_edge,  0,   y);
-    add_spr(pl_panel, &wa_pl_right_edge, 255, y);
-  }
-  add_spr(pl_panel, &wa_pl_left_edge,  0,   82);
-  add_spr(pl_panel, &wa_pl_right_edge, 255, 82);
-
-  add_spr(pl_panel, &wa_pl_bot_left,  0,   111);
-  add_spr(pl_panel, &wa_pl_bot_right, 125, 111);
-
-  playlist_list = lv_list_create(pl_panel);
-  lv_obj_set_size(playlist_list, 243, 91);
-  lv_obj_set_pos(playlist_list, 12, 20);
-  lv_obj_set_style_radius(playlist_list, 0, 0);
-  lv_obj_set_style_bg_color(playlist_list, lv_color_hex(0x000000), 0);
-  lv_obj_set_style_border_width(playlist_list, 0, 0);
-  lv_obj_set_style_pad_all(playlist_list, 2, 0);
-  lv_obj_set_scrollbar_mode(playlist_list, LV_SCROLLBAR_MODE_OFF);
-
-  static lv_obj_t *pl_scroll_thumb = nullptr;
-  pl_scroll_thumb = add_spr(pl_panel, &wa_pl_scroll_knob, 260, 21);
-
-  lv_obj_add_event_cb(playlist_list, [](lv_event_t *e) {
-    if (!pl_scroll_thumb) return;
-    lv_coord_t top = lv_obj_get_scroll_top(playlist_list);
-    lv_coord_t bottom = lv_obj_get_scroll_bottom(playlist_list);
-    lv_coord_t total = top + bottom;
-    int y = (total > 0) ? (21 + (top * 71) / total) : 21;
-    lv_obj_set_pos(pl_scroll_thumb, 260, constrain(y, 21, 92));
-  }, LV_EVENT_SCROLL, NULL);
-*/
-
   // --- View B: Winamp Equalizer (275x116) ---
   eq_panel = lv_img_create(scr);
   lv_img_set_src(eq_panel, &wa_eq_bg);
@@ -774,7 +731,7 @@ void build_winamp_ui() {
     lv_slider_set_range(s, 0, 100);
     lv_slider_set_value(s, eq_bands[b], LV_ANIM_OFF);
     lv_obj_set_style_bg_opa(s, LV_OPA_COVER, LV_PART_MAIN);
-    set_slider_color(s, 50); 
+    set_slider_color(s, 50);
     lv_obj_set_style_bg_img_src(s, &wa_eq_knob, LV_PART_KNOB);
     lv_obj_set_style_bg_opa(s, LV_OPA_TRANSP, LV_PART_KNOB);
     lv_obj_set_ext_click_area(s, 6);
@@ -783,7 +740,7 @@ void build_winamp_ui() {
       int band = (int)(intptr_t)lv_event_get_user_data(e);
       lv_obj_t *target = (lv_obj_t *)lv_event_get_target(e);
       eq_bands[band] = lv_slider_get_value(target);
-      set_slider_color(target, eq_bands[band]); 
+      set_slider_color(target, eq_bands[band]);
       recalc_eq_gains();
       update_eq_curve();
     }, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)b);
@@ -797,18 +754,18 @@ void build_winamp_ui() {
   lv_slider_set_range(slider_preamp, 0, 100);
   lv_slider_set_value(slider_preamp, 50, LV_ANIM_OFF);
   lv_obj_set_style_bg_opa(slider_preamp, LV_OPA_COVER, LV_PART_MAIN);
-  set_slider_color(slider_preamp, 50); 
+  set_slider_color(slider_preamp, 50);
   lv_obj_set_style_bg_img_src(slider_preamp, &wa_eq_knob, LV_PART_KNOB);
   lv_obj_set_style_bg_opa(slider_preamp, LV_OPA_TRANSP, LV_PART_KNOB);
   lv_obj_set_ext_click_area(slider_preamp, 6);
 
   lv_obj_add_event_cb(btn_flat, [](lv_event_t *e) {
     for (int b = 0; b < 11; b++) {
-      if (b < 10) {      
+      if (b < 10) {
         eq_bands[b] = 50;
       }
       lv_obj_t *sl = lv_obj_get_child(eq_panel, 3 + b);
-      if (sl) { 
+      if (sl) {
         lv_slider_set_value(sl, 50, LV_ANIM_OFF);
         set_slider_color(sl, 50);
       }
@@ -823,7 +780,7 @@ void build_winamp_ui() {
     eq_preamp_gain = (val <= 50)
       ? (0.25f + (val / 50.0f) * 0.75f)
       : (1.0f + ((val - 50) / 50.0f) * 1.0f);
-    set_slider_color(slider_preamp, val); 
+    set_slider_color(slider_preamp, val);
     update_eq_curve();
   }, LV_EVENT_VALUE_CHANGED, NULL);
 
@@ -1019,7 +976,7 @@ void setup() {
   digitalWrite(TFT_BL, TFT_BACKLIGHT_ON);
   sdSPI.begin(SYS_SD_CLK, SYS_SD_D0, SYS_SD_CMD, SYS_SD_CS);
 
-  bool no_sd = false; 
+  bool no_sd = false;
 
   delay(100);
   if (!source.begin()) {
@@ -1071,33 +1028,35 @@ void setup() {
 
   Serial.printf("Free heap before BT start: %u bytes\n\r", ESP.getFreeHeap());
 
-  pcm_ring = new RingBuffer<uint8_t>(16384);
+  pcm_ring = new RingBuffer<uint8_t>(5120 * 2);
   decoder = new MP3DecoderHelix();
   dec_stream = new EncodedAudioStream(&ring_out, decoder);
   dec_stream->begin();
 
-  a2dp_source = new BluetoothA2DPSource();
-  a2dp_source->set_auto_reconnect(false);
-  speaker_name[0] = '\0';
-  if (get_bt_name(speaker_name, sizeof(speaker_name)) && speaker_name[0] != '\0') {
-    Serial.printf("Connecting to %s...\n\r", speaker_name);
-  }
-
   xTaskCreatePinnedToCore(
     audio_decode_task,
     "AudioDecode",
-    6144,
+    6 * 1024,
     NULL,
     2,
     NULL,
     1
   );
 
+  a2dp_source = new BluetoothA2DPSource();
+  a2dp_source->set_auto_reconnect(false);
+  a2dp_source->set_data_callback_in_frames(get_bt_audio_data);
+  speaker_name[0] = '\0';
+  if (get_bt_name(speaker_name, sizeof(speaker_name)) && speaker_name[0] != '\0') {
+    Serial.printf("Connecting to %s...\n\r", speaker_name);
+    a2dp_source->start(speaker_name);
+  }
+
   Serial.printf("Free heap after BT start: %u bytes\n\r", ESP.getFreeHeap());
 }
 
 void loop() {
-  static bool first_run = true;
+  static bool first_run = false;
   static uint32_t last_lvgl = millis();
   uint32_t now = millis();
   uint32_t elapsed = now - last_lvgl;
@@ -1124,9 +1083,12 @@ void loop() {
     static bool auto_play_on_connect = false;
     static uint32_t last_bt_scan_ms = 0;
 
+
     if (bt_ok) {
       if (!was_bt_connected) {
         was_bt_connected = true;
+        auto info = a2dp_source->get_audio_info();
+        Serial.printf("BT negotiated: %d Hz, %d ch\n\r", info.sample_rate, info.channels);
         if (auto_play_on_connect && !is_playing) {
           track_start_ms = now - paused_elapsed_ms;
           is_playing = true;
@@ -1146,10 +1108,8 @@ void loop() {
       if ((a2dp_source && speaker_name[0] != '\0') && (first_run || (now - last_bt_scan_ms >= 30000))) {
 	first_run = false;
         last_bt_scan_ms = now;
-        Serial.printf("BT disconnected, scanning for %s...\n\r", speaker_name);
-        a2dp_source->set_auto_reconnect(false);
-        a2dp_source->set_data_callback_in_frames(get_bt_audio_data);
-        a2dp_source->start(speaker_name);
+        Serial.printf("Scanning for %s...\n\r", speaker_name);
+        esp_bt_gap_start_discovery(ESP_BT_INQ_MODE_GENERAL_INQUIRY, 16, 0);
       }
     }
 
@@ -1211,8 +1171,9 @@ void loop() {
       lv_obj_set_style_text_color(lbl_bat, lv_color_hex(0x00FF00), 0);
     }
     lv_label_set_text(lbl_bat, bat_buf);
-    Serial.printf("Free heap: %u bytes\n\r", ESP.getFreeHeap());
-
+    if (bt_ok && is_playing) {
+      Serial.printf("Free heap: %u bytes\n\r", ESP.getFreeHeap());
+    }
   }
 
   if (digitalRead(0) == LOW) {
