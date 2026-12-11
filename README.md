@@ -2,7 +2,7 @@
 
 | Playlist View | 10-Band Equalizer View |
 | :---: | :---: |
-| <img width="400" alt="esp32winamp" src="https://github.com/user-attachments/assets/695d34cd-9f63-46a3-96a6-1589e69efe37" /> | <img width="400" alt="esp32winamp_eq" src="https://github.com/user-attachments/assets/ad7c964c-a5c9-449f-94b9-2e42da0cdafa" /> |
+| <img width="400" alt="playlist" src="https://github.com/user-attachments/assets/bdaa82bb-a272-45c7-a480-c2e6dbb50b95" /> | <img width="400" alt="equalizer" src="https://github.com/user-attachments/assets/6f7b33df-11fc-4194-999e-0c7b25a9e54e" /> |
 
 ---
 
