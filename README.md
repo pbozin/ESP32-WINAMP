@@ -94,11 +94,12 @@ This regenerates `src/winamp_sprites.h` with updated LVGL C-array bitmaps.
 
 ## Libraries Used
 
-- [LVGL](https://github.com) — Embedded graphics & UI widgets
-- [TFT_eSPI](https://github.com) — High-speed ST7789/ST7796 SPI display & touch driver
-- [arduino-audio-tools](https://github.com) — MP3 decoding (`MP3DecoderHelix`) and SD audio streaming
-- [ESP32-A2DP](https://github.com) — Bluetooth Classic A2DP source streaming
-- [SdFat](https://github.com) — Fast SPI microSD filesystem access
+- [LVGL](https://github.com/lvgl/lvgl) — Embedded graphics & UI widgets
+- [TFT_eSPI](https://github.com/bodmer/TFT_eSPI) — High-speed ST7789/ST7796 SPI display & touch driver
+- [arduino-audio-tools](https://github.com/pschatzmann/arduino-audio-tools.git) — MP3 decoding (`MP3DecoderHelix`) and SD audio streaming
+- [ESP32-A2DP](https://github.com/pschatzmann/ESP32-A2DP.git) — Bluetooth Classic A2DP source streaming
+- [arduino-libhelix](https://github.com/pschatzmann/arduino-libhelix.git) — A lightweight, fixed-point audio decoder library
+- [SdFat](https://github.com/greiman/SdFat) — Fast SPI microSD filesystem access
 
 ---
 

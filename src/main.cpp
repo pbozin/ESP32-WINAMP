@@ -38,6 +38,7 @@ RingBuffer<uint8_t> *pcm_ring = nullptr;
 struct TrackItem {
   int sd_index;
   String display;
+  uint16_t duration_sec;
 };
 std::vector<TrackItem> playlist;
 
@@ -56,6 +57,7 @@ bool repeat_on = true;
 uint32_t track_start_ms = 0;
 uint32_t paused_elapsed_ms = 0;
 uint32_t track_total_bytes = 0;
+uint32_t track_audio_offset = 0;
 uint32_t track_duration_sec = 0;
 bool user_seeking = false;
 
@@ -79,6 +81,137 @@ int8_t eq_bands[10] = {50, 50, 50, 50, 50, 50, 50, 50, 50, 50};
 lv_obj_t *lbl_title, *lbl_time_min, *lbl_time_sec, *lbl_kbps, *lbl_khz, *lbl_bt, *lbl_bat;
 lv_obj_t *slider_vol, *slider_bal, *slider_pos, *playlist_list;
 lv_obj_t *btn_shuf, *btn_rep, *vis_canvas;
+
+uint16_t get_mp3_duration_sec(Stream *s) {
+  if (!s) return 0;
+  File32 *file = static_cast<File32 *>(s);
+  if (!file || !file->isOpen()) return 0;
+
+  uint32_t fileSize = file->fileSize();
+  if (fileSize < 128) return 0;
+
+  uint8_t buf[512];
+  uint32_t audioOffset = 0;
+
+  file->seekSet(0);
+  if (file->read(buf, 10) != 10) {
+    file->seekSet(0);
+    return 0;
+  }
+
+  if (buf[0] == 'I' && buf[1] == 'D' && buf[2] == '3') {
+    uint8_t ver = buf[3];
+    uint32_t tagSize = ((uint32_t)(buf[6] & 0x7F) << 21) |
+                       ((uint32_t)(buf[7] & 0x7F) << 14) |
+                       ((uint32_t)(buf[8] & 0x7F) << 7)  |
+                       ((uint32_t)(buf[9] & 0x7F));
+    audioOffset = 10 + tagSize;
+
+    if (ver >= 3) {
+      uint32_t scanLimit = (tagSize < 4096) ? tagSize : 4096;
+      uint32_t pos = 10;
+      while (pos + 10 < 10 + scanLimit) {
+        file->seekSet(pos);
+        if (file->read(buf, 10) != 10 || buf[0] == 0) break;
+
+        uint32_t frameSize = (ver == 4)
+            ? (((uint32_t)(buf[4] & 0x7F) << 21) | ((uint32_t)(buf[5] & 0x7F) << 14) |
+               ((uint32_t)(buf[6] & 0x7F) << 7)  | ((uint32_t)(buf[7] & 0x7F)))
+            : (((uint32_t)buf[4] << 24) | ((uint32_t)buf[5] << 16) |
+               ((uint32_t)buf[6] << 8)  | ((uint32_t)buf[7]));
+
+        if (frameSize == 0 || pos + 10 + frameSize > 10 + tagSize) break;
+
+        if (memcmp(buf, "TLEN", 4) == 0 && frameSize > 1 && frameSize < 32) {
+          char tlenStr[32] = {0};
+          file->read((uint8_t *)tlenStr, frameSize);
+          uint32_t ms = strtoul(tlenStr + 1, nullptr, 10);
+          if (ms > 0) {
+            file->seekSet(0);
+            return (uint16_t)(ms / 1000);
+          }
+        }
+        pos += 10 + frameSize;
+      }
+    }
+  }
+
+  uint16_t duration = 0;
+  if (audioOffset < fileSize) {
+    uint32_t audioEnd = fileSize;
+    if (fileSize > audioOffset + 128) {
+      file->seekSet(fileSize - 128);
+      if (file->read(buf, 3) == 3 && buf[0] == 'T' && buf[1] == 'A' && buf[2] == 'G') {
+        audioEnd -= 128;
+      }
+    }
+
+    file->seekSet(audioOffset);
+    size_t bytesRead = file->read(buf, sizeof(buf));
+
+    static const uint16_t brV1L3[16] = {0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0};
+    static const uint16_t brV2L3[16] = {0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0};
+    static const uint16_t srTable[4][3] = {
+      {11025, 12000, 8000}, {0, 0, 0}, {22050, 24000, 16000}, {44100, 48000, 32000}
+    };
+
+    bool foundXing = false;
+    uint32_t firstAudioPos = audioOffset;
+
+    for (size_t i = 0; i + 4 <= bytesRead; i++) {
+      if (buf[i] != 0xFF || (buf[i + 1] & 0xE0) != 0xE0) continue;
+      uint8_t verBits = (buf[i + 1] >> 3) & 0x03;
+      uint8_t layer   = (buf[i + 1] >> 1) & 0x03;
+      uint8_t brIdx   = (buf[i + 2] >> 4) & 0x0F;
+      uint8_t srIdx   = (buf[i + 2] >> 2) & 0x03;
+      uint8_t chMode  = (buf[i + 3] >> 6) & 0x03;
+
+      if (verBits == 1 || layer != 1 || brIdx == 0 || brIdx == 15 || srIdx == 3) continue;
+
+      firstAudioPos = audioOffset + i;
+      uint32_t sampleRate = srTable[verBits][srIdx];
+      bool isMpeg1 = (verBits == 3);
+      uint16_t samplesPerFrame = isMpeg1 ? 1152 : 576;
+
+      size_t xingOffset = i + 4 + (isMpeg1 ? (chMode == 3 ? 17 : 32) : (chMode == 3 ? 9 : 17));
+      if (xingOffset + 12 <= bytesRead &&
+          (memcmp(&buf[xingOffset], "Xing", 4) == 0 || memcmp(&buf[xingOffset], "Info", 4) == 0) &&
+          (buf[xingOffset + 7] & 0x01)) {
+        uint32_t frames = ((uint32_t)buf[xingOffset + 8] << 24) | ((uint32_t)buf[xingOffset + 9] << 16) |
+                          ((uint32_t)buf[xingOffset + 10] << 8) | ((uint32_t)buf[xingOffset + 11]);
+        if (frames > 0 && sampleRate > 0) {
+          duration = (uint16_t)(((uint64_t)frames * samplesPerFrame) / sampleRate);
+          foundXing = true;
+        }
+      }
+      break;
+    }
+
+    if (!foundXing && audioEnd > firstAudioPos + 512) {
+      uint32_t midPos = firstAudioPos + (audioEnd - firstAudioPos) / 2;
+      file->seekSet(midPos);
+      bytesRead = file->read(buf, sizeof(buf));
+      for (size_t i = 0; i + 4 <= bytesRead; i++) {
+        if (buf[i] != 0xFF || (buf[i + 1] & 0xE0) != 0xE0) continue;
+        uint8_t verBits = (buf[i + 1] >> 3) & 0x03;
+        uint8_t layer   = (buf[i + 1] >> 1) & 0x03;
+        uint8_t brIdx   = (buf[i + 2] >> 4) & 0x0F;
+        uint8_t srIdx   = (buf[i + 2] >> 2) & 0x03;
+        if (verBits == 1 || layer != 1 || brIdx == 0 || brIdx == 15 || srIdx == 3) continue;
+
+        bool isMpeg1 = (verBits == 3);
+        uint32_t bitrateBps = (uint32_t)(isMpeg1 ? brV1L3[brIdx] : brV2L3[brIdx]) * 1000;
+        if (bitrateBps > 0) {
+          duration = (uint16_t)(((uint64_t)(audioEnd - firstAudioPos) * 8) / bitrateBps);
+          break;
+        }
+      }
+    }
+  }
+
+  file->seekSet(0);
+  return duration;
+}
 
 void update_eq_curve() {
   if (!eq_curve_line) return;
@@ -248,7 +381,22 @@ void select_track_unlocked(int idx) {
 
   track_total_bytes = mp3_file ? mp3_file->available() : 0;
   shared_bytes_rem = track_total_bytes;
-  track_duration_sec = 0;
+  track_duration_sec = playlist[current_track_idx].duration_sec;
+  track_audio_offset = 0;
+
+  if (mp3_file && track_total_bytes > 10) {
+    File32 *f32 = static_cast<File32 *>(mp3_file);
+    uint8_t hdr[10];
+    if (f32 && f32->read(hdr, 10) == 10 && hdr[0] == 'I' && hdr[1] == 'D' && hdr[2] == '3') {
+      uint32_t tagSize = ((uint32_t)(hdr[6] & 0x7F) << 21) |
+                         ((uint32_t)(hdr[7] & 0x7F) << 14) |
+                         ((uint32_t)(hdr[8] & 0x7F) << 7)  |
+                         ((uint32_t)(hdr[9] & 0x7F));
+      if (10 + tagSize < track_total_bytes) track_audio_offset = 10 + tagSize;
+    }
+    if (f32) f32->seekSet(track_audio_offset);
+    shared_bytes_rem = track_total_bytes - track_audio_offset;
+  }
 
   is_playing = was_playing;
   ui_track_dirty = true;
@@ -539,14 +687,16 @@ void build_winamp_ui() {
 
   lv_obj_add_event_cb(slider_pos, [](lv_event_t *e) {
     user_seeking = false;
-    if (track_total_bytes == 0) return;
+    if (track_total_bytes <= track_audio_offset) return;
 
     int permille = lv_slider_get_value(slider_pos);
-    uint32_t target_byte = ((uint64_t)track_total_bytes * permille) / 1000;
+    uint32_t audio_len = track_total_bytes - track_audio_offset;
+    uint32_t target_byte = track_audio_offset + (((uint64_t)audio_len * permille) / 1000);
     target_byte &= ~0x1FFUL;
+    if (target_byte < track_audio_offset) target_byte = track_audio_offset;
 
     if (track_duration_sec > 0) {
-      uint32_t new_sec = (track_duration_sec * permille) / 1000;
+      uint32_t new_sec = ((uint32_t)track_duration_sec * permille) / 1000;
       track_start_ms = millis() - (new_sec * 1000UL);
       paused_elapsed_ms = new_sec * 1000UL;
     }
@@ -790,10 +940,10 @@ void populate_playlist() {
   playlist.clear();
   int raw_count = source.size();
   for (int i = 0; i < raw_count; i++) {
-    source.selectStream(i);
+    Stream *st = source.selectStream(i);
     const char *path = source.toStr();
     if (!path || strlen(path) == 0) break;
-    playlist.push_back({ i, clean_filename(path) });
+    playlist.push_back({ i, clean_filename(path), get_mp3_duration_sec(st) });
   }
 
   std::sort(playlist.begin(), playlist.end(), [](const TrackItem &a, const TrackItem &b) {
@@ -802,14 +952,33 @@ void populate_playlist() {
 
   track_count = playlist.size();
   for (int i = 0; i < track_count; i++) {
-    String item_label = String(i + 1) + ". " + playlist[i].display;
-    lv_obj_t *btn = lv_list_add_btn(playlist_list, NULL, item_label.c_str());
+    char titleBuf[80];
+    snprintf(titleBuf, sizeof(titleBuf), "%d. %s", i + 1, playlist[i].display.c_str());
+
+    lv_obj_t *btn = lv_list_add_btn(playlist_list, NULL, titleBuf);
     lv_obj_set_style_bg_color(btn, lv_color_hex(0x000000), 0);
     lv_obj_set_style_text_color(btn, lv_color_hex(0x00FF00), 0);
     lv_obj_set_style_text_font(btn, &lv_font_montserrat_10, 0);
     lv_obj_set_style_border_width(btn, 0, 0);
     lv_obj_set_style_pad_ver(btn, 2, 0);
     lv_obj_set_style_pad_hor(btn, 4, 0);
+    lv_obj_set_style_pad_column(btn, 4, 0);
+
+    lv_obj_t *lbl_name = lv_obj_get_child(btn, 0);
+    if (lbl_name) {
+      lv_label_set_long_mode(lbl_name, LV_LABEL_LONG_CLIP);
+      lv_obj_set_flex_grow(lbl_name, 1);
+    }
+
+    uint16_t sec = playlist[i].duration_sec;
+    if (sec > 0) {
+      char timeBuf[12];
+      snprintf(timeBuf, sizeof(timeBuf), "%u:%02u", sec / 60, sec % 60);
+      lv_obj_t *lbl_dur = lv_label_create(btn);
+      lv_label_set_text(lbl_dur, timeBuf);
+      lv_obj_set_width(lbl_dur, LV_SIZE_CONTENT);
+    }
+
     lv_obj_add_event_cb(btn, [](lv_event_t *e) {
       select_track((int)(intptr_t)lv_event_get_user_data(e));
     }, LV_EVENT_CLICKED, (void *)(intptr_t)i);
@@ -1138,6 +1307,17 @@ void loop() {
         snprintf(kbuf, sizeof(kbuf), "%d", khz);
         lv_label_set_text(lbl_khz, kbuf);
       }
+      if (track_duration_sec == 0 && fi.bitrate > 0) {
+        track_duration_sec = ((track_total_bytes - track_audio_offset) * 8ULL) / fi.bitrate;
+      }
+      if (!user_seeking && slider_pos && track_total_bytes > track_audio_offset) {
+        uint32_t audio_len = track_total_bytes - track_audio_offset;
+        uint32_t rem = shared_bytes_rem;
+        uint32_t played = (audio_len > rem) ? (audio_len - rem) : 0;
+        int permille = (int)(((uint64_t)played * 1000ULL) / audio_len);
+        lv_slider_set_value(slider_pos, constrain(permille, 0, 1000), LV_ANIM_OFF);
+      }
+      /*
       if (fi.bitrate > 0) {
         track_duration_sec = (track_total_bytes * 8ULL) / fi.bitrate;
       }
@@ -1147,6 +1327,7 @@ void loop() {
         int permille = (int)(((uint64_t)played * 1000ULL) / track_total_bytes);
         lv_slider_set_value(slider_pos, constrain(permille, 0, 1000), LV_ANIM_OFF);
       }
+      */
     }
 
     uint32_t mv_sum = 0;
