@@ -2,7 +2,8 @@
 
 | Playlist View | 10-Band Equalizer View |
 | :---: | :---: |
-| <img width="400" alt="playlist" src="https://github.com/user-attachments/assets/bdaa82bb-a272-45c7-a480-c2e6dbb50b95" /> | <img width="400" alt="equalizer" src="https://github.com/user-attachments/assets/6f7b33df-11fc-4194-999e-0c7b25a9e54e" /> |
+| <img width="400" alt="playlist" src="https://github.com/user-attachments/assets/81597e78-d233-4c88-9952-42a1de6ab6cc" /> | <img width="400" alt="equalizer" src="https://github.com/user-attachments/assets/434c3e58-3ef3-444b-bbfc-3db0b7d58726" />
+ |
 
 ---
 
