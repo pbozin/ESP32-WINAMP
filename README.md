@@ -86,6 +86,9 @@ This regenerates `src/winamp_sprites.h` with updated LVGL C-array bitmaps.
    pio device monitor -b 115200
    ```
 
+### ⚡ One-Click Browser Installer
+**[Launch ESP32 MicroDOS Web Flasher](https://pbozin.github.io/ESP32-WINAMP/docs/)** *(Requires Chrome, Edge, or Opera)* 
+
 ---
 
 ## Libraries Used

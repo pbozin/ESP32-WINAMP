@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ESP32 Winamp Web Installer</title>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+  <style>
+    body {
+      font-family: monospace;
+      background: #191923;
+      color: #00ff00;
+      padding: 2rem;
+      max-width: 640px;
+      margin: auto;
+      line-height: 1.5;
+    }
+    h1 { color: #ffcc00; }
+    .board-option {
+      display: block;
+      background: #232332;
+      border: 1px solid #45455a;
+      border-radius: 4px;
+      padding: 0.75rem 1rem;
+      margin: 0.6rem 0;
+      cursor: pointer;
+    }
+    .board-option:hover { border-color: #ffcc00; }
+    .note {
+      margin-top: 1.5rem;
+      padding: 0.75rem 1rem;
+      background: #232332;
+      border-left: 3px solid #ffcc00;
+      color: #d0d0e0;
+      font-size: 0.9rem;
+    }
+    .btn-wrap { margin-top: 1.5rem; }
+  </style>
+</head>
+<body>
+  <h1>⚡ ESP32 Winamp Web Installer</h1>
+  <p>1. Select your CYD display variant:</p>
+
+  <label class="board-option">
+    <input type="radio" name="board" value="./manifest-cyd-ili9341.json" checked />
+    <strong>CYD 2.8" Resistive (ILI9341)</strong> — ESP32-2432S028R
+  </label>
+
+  <label class="board-option">
+    <input type="radio" name="board" value="./manifest-cyd-st7789.json" />
+    <strong>CYD 3.2" Resistive (ST7789)</strong> — 320×240 CYD Variant
+  </label>
+
+  <label class="board-option">
+    <input type="radio" name="board" value="./manifest-cyd-st7796.json" />
+    <strong>CYD 4.0" Resistive (ST7796)</strong> — 480×320 CYD Variant
+  </label>
+
+  <div class="btn-wrap">
+    <p>2. Connect your CYD via USB and click Connect (Chrome, Edge, or Opera):</p>
+    <esp-web-install-button id="installer" manifest="./manifest-cyd-ili9341.json"></esp-web-install-button>
+  </div>
+
+  <div class="note">
+    <strong>Post-Flash SD Card Setup:</strong> Format a microSD card as FAT32, create <code>/BT.CFG</code> in the root containing your Bluetooth speaker's exact name on line 1 (no quotes), and add your <code>.mp3</code> files to <code>/music</code>.
+  </div>
+
+  <script>
+    const installer = document.getElementById('installer');
+    document.querySelectorAll('input[name="board"]').forEach((radio) => {
+      radio.addEventListener('change', (e) => {
+        installer.setAttribute('manifest', e.target.value);
+      });
+    });
+  </script>
+</body>
+</html>
