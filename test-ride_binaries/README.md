@@ -43,9 +43,10 @@ If using the official **Espressif Flash Download Tool**:
 4. Click **Start**.
 
 ### ⚡ One-Click Browser Installer
-**[Launch ESP32 MicroDOS Web Flasher](https://pbozin.github.io/ESP32-WINAMP/docs/)** *(Requires Chrome, Edge, or Opera)* 
+**[Launch ESP32 Winamp Web Flasher](https://pbozin.github.io/ESP32-WINAMP/docs/)** *(Requires Chrome, Edge, or Opera)* 
 
 ---
 
 ## 💾 Post-Flash Setup
-After a successful flash, ensure you have copied example apps from SDCARD/ directory to **Micro SD card formatted to FAT32**. Micro SD card can be inserted (or ejected) at any time while operating. For CHAT.BIN, CODE.BIN and GO.BIN to be usable, there should be two files in SDCARD root directory, /WIFI.CFG and /OLLAMA.CFG.
+After a successful flash, ensure you have create /BT.CFG in the root containing your Bluetooth speaker's exact name on line 1 (no quotes), and add your .mp3 files to /music.
+

@@ -87,7 +87,7 @@ This regenerates `src/winamp_sprites.h` with updated LVGL C-array bitmaps.
    ```
 
 ### ⚡ One-Click Browser Installer
-**[Launch ESP32 MicroDOS Web Flasher](https://pbozin.github.io/ESP32-WINAMP/docs/)** *(Requires Chrome, Edge, or Opera)* 
+**[Launch ESP32 Winamp Web Flasher](https://pbozin.github.io/ESP32-WINAMP/docs/)** *(Requires Chrome, Edge, or Opera)* 
 
 ---
 
