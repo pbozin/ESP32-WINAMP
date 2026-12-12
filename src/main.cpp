@@ -1141,7 +1141,9 @@ bool save_next_screenshot_bmp() {
   while (next_idx <= 999) {
     snprintf(path, sizeof(path), "/CAP%03d.BMP", next_idx++);
     if (!sd.exists(path)) {
+#if defined(SERIAL_DEBUG)
       Serial.printf("Saving screenshot to %s...\n\r", path);
+#endif
       return save_screenshot_bmp(path);
     }
   }
@@ -1149,10 +1151,14 @@ bool save_next_screenshot_bmp() {
 }
 
 void setup() {
+#if defined(SERIAL_DEBUG)
   Serial.begin(115200);
+#endif
   delay(200);
   esp_bt_controller_mem_release(ESP_BT_MODE_BLE);
+#if defined(SERIAL_DEBUG)
   Serial.printf("Free heap at start: %u bytes\n\r", ESP.getFreeHeap());
+#endif
   randomSeed(esp_random());
   analogReadResolution(12);
   pinMode(AUDIO_EN_PIN, OUTPUT);
@@ -1204,14 +1210,18 @@ void setup() {
   indev_drv.type = LV_INDEV_TYPE_POINTER;
   indev_drv.read_cb = my_touchpad_read;
   lv_indev_drv_register(&indev_drv);
+#if defined(SERIAL_DEBUG)
   Serial.printf("Free heap after lvgl init: %u bytes\n\r", ESP.getFreeHeap());
+#endif
 
   build_winamp_ui();
   populate_playlist();
   select_track_unlocked(0);
   sync_track_ui();
 
+#if defined(SERIAL_DEBUG)
   Serial.printf("Free heap before BT start: %u bytes\n\r", ESP.getFreeHeap());
+#endif
 
   pcm_ring = new RingBuffer<uint8_t>(5120 * 2);
   decoder = new MP3DecoderHelix();
@@ -1233,11 +1243,15 @@ void setup() {
   a2dp_source->set_data_callback_in_frames(get_bt_audio_data);
   speaker_name[0] = '\0';
   if (get_bt_name(speaker_name, sizeof(speaker_name)) && speaker_name[0] != '\0') {
+#if defined(SERIAL_DEBUG)
     Serial.printf("Connecting to %s...\n\r", speaker_name);
+#endif
     a2dp_source->start(speaker_name);
   }
 
+#if defined(SERIAL_DEBUG)
   Serial.printf("Free heap after BT start: %u bytes\n\r", ESP.getFreeHeap());
+#endif
 }
 
 void loop() {
@@ -1272,8 +1286,10 @@ void loop() {
     if (bt_ok) {
       if (!was_bt_connected) {
         was_bt_connected = true;
+#if defined(SERIAL_DEBUG)
         auto info = a2dp_source->get_audio_info();
         Serial.printf("BT negotiated: %d Hz, %d ch\n\r", info.sample_rate, info.channels);
+#endif
         if (auto_play_on_connect && !is_playing) {
           track_start_ms = now - paused_elapsed_ms;
           is_playing = true;
@@ -1293,7 +1309,9 @@ void loop() {
       if ((a2dp_source && speaker_name[0] != '\0') && (first_run || (now - last_bt_scan_ms >= 30000))) {
 	first_run = false;
         last_bt_scan_ms = now;
+#if defined(SERIAL_DEBUG)
         Serial.printf("Scanning for %s...\n\r", speaker_name);
+#endif
         esp_bt_gap_start_discovery(ESP_BT_INQ_MODE_GENERAL_INQUIRY, 16, 0);
       }
     }
@@ -1365,9 +1383,11 @@ void loop() {
       lv_obj_set_style_text_color(lbl_bat, lv_color_hex(0x00FF00), 0);
     }
     lv_label_set_text(lbl_bat, bat_buf);
+#if defined(SERIAL_DEBUG)
     if (bt_ok && is_playing) {
       Serial.printf("Free heap: %u bytes\n\r", ESP.getFreeHeap());
     }
+#endif
   }
 
   if (digitalRead(0) == LOW) {
