@@ -54,6 +54,7 @@ volatile int16_t live_peak = 0;
 bool shuffle_on = false;
 bool repeat_on = true;
 
+bool show_remaining_time = false;
 uint32_t track_start_ms = 0;
 uint32_t paused_elapsed_ms = 0;
 uint32_t track_total_bytes = 0;
@@ -584,13 +585,28 @@ void build_winamp_ui() {
   lv_label_set_text(lbl_time_min, "00");
   lv_obj_set_style_text_font(lbl_time_min, &lv_font_montserrat_16, 0);
   lv_obj_set_style_text_color(lbl_time_min, lv_color_hex(0x00FF00), 0);
-  lv_obj_set_pos(lbl_time_min, 50, 24);
+  lv_obj_set_width(lbl_time_min, 30);
+  lv_obj_set_style_text_align(lbl_time_min, LV_TEXT_ALIGN_RIGHT, 0);
+  lv_obj_set_pos(lbl_time_min, 41, 24);
 
   lbl_time_sec = lv_label_create(deck);
   lv_label_set_text(lbl_time_sec, "00");
   lv_obj_set_style_text_font(lbl_time_sec, &lv_font_montserrat_16, 0);
   lv_obj_set_style_text_color(lbl_time_sec, lv_color_hex(0x00FF00), 0);
-  lv_obj_set_pos(lbl_time_sec, 77, 24);
+  lv_obj_set_pos(lbl_time_sec, 76, 24);
+
+  auto toggle_time_cb = [](lv_event_t *e) {
+    show_remaining_time = !show_remaining_time;
+  };
+
+  lv_obj_add_flag(lbl_time_min, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_ext_click_area(lbl_time_min, 6);
+  lv_obj_add_event_cb(lbl_time_min, toggle_time_cb, LV_EVENT_CLICKED, NULL);
+
+  lv_obj_add_flag(lbl_time_sec, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_ext_click_area(lbl_time_sec, 6);
+  lv_obj_add_event_cb(lbl_time_sec, toggle_time_cb, LV_EVENT_CLICKED, NULL);
+
 
   // 4. Single-Canvas 16-Bar Spectrum Analyzer at (24, 43)
   vis_canvas = lv_canvas_create(deck);
@@ -627,13 +643,13 @@ void build_winamp_ui() {
   lv_label_set_text(lbl_bt, "*");
   lv_obj_set_style_text_font(lbl_bt, &lv_font_montserrat_16, 0);
   lv_obj_set_style_text_color(lbl_bt, lv_color_hex(0xFF0000), 0);
-  lv_obj_set_pos(lbl_bt, 36, 23);
+  lv_obj_set_pos(lbl_bt, 33, 23);
 
   lbl_bat = lv_label_create(deck);
   lv_label_set_text(lbl_bat, "||||}");
   lv_obj_set_style_text_font(lbl_bat, &lv_font_montserrat_8, 0);
   lv_obj_set_style_text_color(lbl_bat, lv_color_hex(0x00FF00), 0);
-  lv_obj_set_pos(lbl_bat, 20, 24);
+  lv_obj_set_pos(lbl_bat, 16, 24);
 
   // 6. Volume at (107, 60) & Balance (180, 60)
   slider_vol = lv_slider_create(deck);
@@ -1015,7 +1031,7 @@ void update_spectrum_canvas() {
     if (target > vis_heights[i]) vis_heights[i] = target;
     else if (vis_heights[i] > 1) vis_heights[i]--;
     int h = vis_heights[i];
-    int x0 = 1 + i * 5;
+    int x0 = i * 5;
     for (int y = 0; y < h; y++) {
       int py = (VIS_H - 1) - y;
       lv_color_t col = (y > 11) ? c_red : ((y > 7) ? c_yellow : c_green);
@@ -1282,11 +1298,19 @@ void loop() {
       }
     }
 
-    uint32_t sec = (is_playing ? (now - track_start_ms) : paused_elapsed_ms) / 1000;
-    char tbuf_min[6];
+    uint32_t elapsed_sec = (is_playing ? (now - track_start_ms) : paused_elapsed_ms) / 1000;
+    char tbuf_min[8];
     char tbuf_sec[6];
-    snprintf(tbuf_min, sizeof(tbuf_min), "%02lu", (sec / 60) % 100);
-    snprintf(tbuf_sec, sizeof(tbuf_sec), "%02lu", sec % 60);
+
+    if (show_remaining_time && track_duration_sec > 0) {
+      uint32_t rem_sec = (track_duration_sec > elapsed_sec) ? (track_duration_sec - elapsed_sec) : 0;
+      snprintf(tbuf_min, sizeof(tbuf_min), "-%02lu", (rem_sec / 60) % 100);
+      snprintf(tbuf_sec, sizeof(tbuf_sec), "%02lu", rem_sec % 60);
+    } else {
+      snprintf(tbuf_min, sizeof(tbuf_min), "%02lu", (elapsed_sec / 60) % 100);
+      snprintf(tbuf_sec, sizeof(tbuf_sec), "%02lu", elapsed_sec % 60);
+    }
+
     lv_label_set_text(lbl_time_min, tbuf_min);
     lv_label_set_text(lbl_time_sec, tbuf_sec);
 
@@ -1317,17 +1341,6 @@ void loop() {
         int permille = (int)(((uint64_t)played * 1000ULL) / audio_len);
         lv_slider_set_value(slider_pos, constrain(permille, 0, 1000), LV_ANIM_OFF);
       }
-      /*
-      if (fi.bitrate > 0) {
-        track_duration_sec = (track_total_bytes * 8ULL) / fi.bitrate;
-      }
-      if (!user_seeking && slider_pos && track_total_bytes > 0) {
-        uint32_t rem = shared_bytes_rem;
-        uint32_t played = (track_total_bytes > rem) ? (track_total_bytes - rem) : 0;
-        int permille = (int)(((uint64_t)played * 1000ULL) / track_total_bytes);
-        lv_slider_set_value(slider_pos, constrain(permille, 0, 1000), LV_ANIM_OFF);
-      }
-      */
     }
 
     uint32_t mv_sum = 0;
